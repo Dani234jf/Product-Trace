@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# IDE / sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Bases de dados locais e backups
+*.db
+*.sqlite
+*.sqlite3
+*.mdf
+*.ldf
+*.bak
+
+# Logs e temporários
+*.log
+*.tmp
+
+# Dados: só versionar ficheiros explicitamente autorizados
+data/*
+!data/README.md
+!data/.gitkeep
+
+# Testes
+.coverage
+htmlcov/

@@ -1,0 +1,1 @@
+# Aplicação de Administrador\n\nCódigo da aplicação de administração.\n

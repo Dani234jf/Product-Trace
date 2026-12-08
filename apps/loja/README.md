@@ -1,0 +1,1 @@
+# Aplicação de Loja\n\nCódigo da aplicação do gestor de loja.\n

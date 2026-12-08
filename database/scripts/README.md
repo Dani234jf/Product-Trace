@@ -1,0 +1,1 @@
+Scripts para criar a base de dados de raiz e configurar a estrutura inicial.\n

@@ -12,6 +12,10 @@ env/
 .DS_Store
 Thumbs.db
 
+# Visual Studio
+.vs/
+**/.vs/
+
 # Segredos
 .env
 .env.*

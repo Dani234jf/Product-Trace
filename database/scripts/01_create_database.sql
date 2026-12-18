@@ -1,249 +1,373 @@
-CREATE TABLE PRODUTO (
-    EAN VARCHAR(13) NOT NULL CONSTRAINT PK_PRODUTO PRIMARY KEY,
-    nome VARCHAR(100) NOT NULL,
-    categoria VARCHAR(50) NOT NULL,
-    descricao VARCHAR(500) NULL,
-    unidadeVenda VARCHAR(30) NOT NULL,
-    prazoValidade INT NOT NULL,
-    tempMin DECIMAL(5,2) NOT NULL,
-    tempMax DECIMAL(5,2) NOT NULL,
-    CONSTRAINT CK_PRODUTO_PRAZO CHECK (prazoValidade > 0),
-    CONSTRAINT CK_PRODUTO_TEMPERATURAS CHECK (tempMin <= tempMax)
+
+/* =========================================================
+   DATABASE: ProductTrace
+   SQL Server - T-SQL
+   ========================================================= */
+
+
+CREATE TABLE PRODUTO
+(
+    idp INT IDENTITY(1,1) NOT NULL,
+    EAN BIGINT NOT NULL,
+    nome NVARCHAR(100) NOT NULL,
+    categoria NVARCHAR(50) NOT NULL,
+    descricao NVARCHAR(500) NULL,
+    unidadeVenda NVARCHAR(30) NOT NULL,
+    prazoValidade DATE NOT NULL,
+    tempMin FLOAT NOT NULL,
+    tempMax FLOAT NOT NULL,
+    conservacao NVARCHAR(200) NOT NULL,
+
+    CONSTRAINT pk_produto PRIMARY KEY (idp),
+    CONSTRAINT uq_produto_ean UNIQUE (EAN),
+
+    CONSTRAINT ck_produto_temperaturas
+        CHECK (tempMin <= tempMax)
 );
 
-CREATE TABLE EMPRESA (
-    GLN VARCHAR(13) NOT NULL CONSTRAINT PK_EMPRESA PRIMARY KEY,
-    nome VARCHAR(150) NOT NULL,
-    identificadorFiscal VARCHAR(30) NOT NULL,
-    pais VARCHAR(50) NOT NULL,
-    morada VARCHAR(250) NOT NULL,
-    papel VARCHAR(30) NOT NULL,
-    CONSTRAINT UQ_EMPRESA_IDENTIFICADOR_FISCAL UNIQUE (identificadorFiscal),
-    CONSTRAINT CK_EMPRESA_PAPEL CHECK (
-        papel IN ('Produtor', 'Transformador', 'Transportadora',
-                  'Distribuidor', 'Loja')
-    )
-);
 
-CREATE TABLE LOJA (
-    GLN VARCHAR(13) NOT NULL CONSTRAINT PK_LOJA PRIMARY KEY,
-    codigoInterno VARCHAR(30) NOT NULL,
-    cidade VARCHAR(100) NOT NULL,
-    responsavel VARCHAR(150) NOT NULL,
-    CONSTRAINT UQ_LOJA_CODIGO_INTERNO UNIQUE (codigoInterno),
-    CONSTRAINT FK_LOJA_EMPRESA FOREIGN KEY (GLN)
-        REFERENCES EMPRESA(GLN)
-);
-
-CREATE TABLE CERTIFICACAO (
-    idc INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CERTIFICACAO PRIMARY KEY,
-    nome VARCHAR(100) NOT NULL,
-    entidadeEmissora VARCHAR(150) NOT NULL,
-    descricao VARCHAR(300) NULL
-);
-
-CREATE TABLE EMPRESA_CERTIFICACAO (
-    idc INT NOT NULL,
+CREATE TABLE EMPRESA
+(
+    ide INT IDENTITY(1,1) NOT NULL,
     GLN VARCHAR(13) NOT NULL,
-    numeroCertificacao VARCHAR(50) NOT NULL,
-    dataValidade DATE NULL,
-    CONSTRAINT PK_EMPRESA_CERTIFICACAO PRIMARY KEY (idc, GLN, numeroCertificacao),
-    CONSTRAINT FK_EMPRESA_CERTIFICACAO_CERTIFICACAO FOREIGN KEY (idc)
-        REFERENCES CERTIFICACAO(idc),
-    CONSTRAINT FK_EMPRESA_CERTIFICACAO_EMPRESA FOREIGN KEY (GLN)
-        REFERENCES EMPRESA(GLN)
+    nome NVARCHAR(150) NOT NULL,
+    NIPC VARCHAR(30) NOT NULL,
+    pais NVARCHAR(50) NOT NULL,
+    morada NVARCHAR(250) NOT NULL,
+    tipo NVARCHAR(200) NOT NULL,
+
+    CONSTRAINT pk_empresa PRIMARY KEY (ide),
+    CONSTRAINT uq_empresa_gln UNIQUE (GLN),
+    CONSTRAINT uq_empresa_nipc UNIQUE (NIPC),
 );
 
-CREATE TABLE LOTE (
-    idl INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_LOTE PRIMARY KEY,
-    codigo VARCHAR(50) NOT NULL,
-    dataProducao DATE NOT NULL,
+
+CREATE TABLE LOJA
+(
+    idl INT IDENTITY(1,1) NOT NULL,
+    GLN VARCHAR(13) NOT NULL,
+    codigoInterno NVARCHAR(30) NOT NULL,
+    cidade NVARCHAR(100) NOT NULL,
+    responsavel NVARCHAR(150) NOT NULL,
+
+    CONSTRAINT pk_loja PRIMARY KEY (idl),
+    CONSTRAINT uq_loja_gln UNIQUE (GLN),
+    CONSTRAINT uq_loja_codigo_interno UNIQUE (codigoInterno)
+);
+
+
+CREATE TABLE CERTIFICADO
+(
+    idc INT IDENTITY(1,1) NOT NULL,
+    nome NVARCHAR(100) NOT NULL,
+    organismoEmissor NVARCHAR(150) NOT NULL,
     dataValidade DATE NOT NULL,
-    quantidadeInicial DECIMAL(12,3) NOT NULL,
-    paisOrigem VARCHAR(50) NOT NULL,
-    estado VARCHAR(20) NOT NULL CONSTRAINT DF_LOTE_ESTADO DEFAULT 'Disponivel',
-    EAN VARCHAR(13) NOT NULL,
-    GLN VARCHAR(13) NOT NULL,
-    CONSTRAINT UQ_LOTE_CODIGO UNIQUE (codigo),
-    CONSTRAINT CK_LOTE_DATAS CHECK (dataValidade >= dataProducao),
-    CONSTRAINT CK_LOTE_QUANTIDADE CHECK (quantidadeInicial > 0),
-    CONSTRAINT CK_LOTE_ESTADO CHECK (
-        estado IN ('Disponivel', 'Esgotado', 'Recolhido')
-    ),
-    CONSTRAINT FK_LOTE_PRODUTO FOREIGN KEY (EAN)
-        REFERENCES PRODUTO(EAN),
-    CONSTRAINT FK_LOTE_EMPRESA FOREIGN KEY (GLN)
-        REFERENCES EMPRESA(GLN)
+    numero NVARCHAR(20) NOT NULL,
+    ide INT NOT NULL,
+
+    CONSTRAINT pk_certificado PRIMARY KEY (idc),
+
+    CONSTRAINT fk_certificado_empresa
+        FOREIGN KEY (ide) REFERENCES EMPRESA(ide)
 );
 
-CREATE TABLE UTILIZADOR (
-    idu INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_UTILIZADOR PRIMARY KEY,
-    username VARCHAR(50) NOT NULL,
+
+CREATE TABLE LOTE
+(
+    idl INT IDENTITY(1,1) NOT NULL,
+    codigo VARCHAR(50) NOT NULL,
+    dataValidade DATE NOT NULL,
+    dataProducao DATE NOT NULL,
+    quantInicial DECIMAL(12,3) NOT NULL,
+    paisOrigem NVARCHAR(50) NOT NULL,
+    estado NVARCHAR(20) NOT NULL
+        CONSTRAINT df_lote_estado DEFAULT 'Disponivel',
+    idp INT NOT NULL,
+    ide INT NOT NULL,
+
+    CONSTRAINT pk_lote PRIMARY KEY (idl),
+    CONSTRAINT uq_lote_codigo UNIQUE (codigo),
+
+    CONSTRAINT ck_lote_datas
+        CHECK (dataValidade >= dataProducao),
+
+    CONSTRAINT ck_lote_quantidade
+        CHECK (quantInicial > 0),
+
+    CONSTRAINT ck_lote_estado
+        CHECK (estado IN (
+            'Disponivel',
+            'Esgotado',
+            'Recolhido'
+        )),
+
+    CONSTRAINT fk_lote_produto
+        FOREIGN KEY (idp) REFERENCES PRODUTO(idp),
+
+    CONSTRAINT fk_lote_empresa
+        FOREIGN KEY (ide) REFERENCES EMPRESA(ide)
+);
+
+
+CREATE TABLE UTILIZADOR
+(
+    idu INT IDENTITY(1,1) NOT NULL,
+    username NVARCHAR(50) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    perfil VARCHAR(30) NOT NULL,
-    notificacao BIT NOT NULL CONSTRAINT DF_UTILIZADOR_NOTIFICACAO DEFAULT 1,
-    GLNEmpresa VARCHAR(13) NULL,
-    GLNLoja VARCHAR(13) NULL,
-    CONSTRAINT UQ_UTILIZADOR_USERNAME UNIQUE (username),
-    CONSTRAINT CK_UTILIZADOR_PERFIL CHECK (
-        perfil IN ('Administrador', 'OperadorFornecedor',
-                   'GestorLoja', 'Consumidor')
-    ),
-    CONSTRAINT CK_UTILIZADOR_ASSOCIACAO CHECK (
-        (perfil IN ('Administrador', 'Consumidor')
-            AND GLNEmpresa IS NULL AND GLNLoja IS NULL)
-        OR
-        (perfil = 'OperadorFornecedor'
-            AND GLNEmpresa IS NOT NULL AND GLNLoja IS NULL)
-        OR
-        (perfil = 'GestorLoja'
-            AND GLNEmpresa IS NULL AND GLNLoja IS NOT NULL)
-    ),
-    CONSTRAINT FK_UTILIZADOR_EMPRESA FOREIGN KEY (GLNEmpresa)
-        REFERENCES EMPRESA(GLN),
-    CONSTRAINT FK_UTILIZADOR_LOJA FOREIGN KEY (GLNLoja)
-        REFERENCES LOJA(GLN)
+    perfil NVARCHAR(30) NOT NULL,
+    notificacao BIT NOT NULL
+        CONSTRAINT df_utilizador_notificacao DEFAULT 1,
+    ide INT NULL,
+    idl INT NULL,
+
+    CONSTRAINT pk_utilizador PRIMARY KEY (idu),
+    CONSTRAINT uq_utilizador_username UNIQUE (username),
+
+    CONSTRAINT ck_utilizador_perfil
+        CHECK (perfil IN (
+            'Administrador',
+            'OperadorFornecedor',
+            'GestorLoja',
+            'Consumidor'
+        )),
+
+    CONSTRAINT ck_utilizador_associacao
+        CHECK (
+            (perfil IN ('Administrador', 'Consumidor')
+                AND ide IS NULL AND idl IS NULL)
+            OR
+            (perfil = 'OperadorFornecedor'
+                AND ide IS NOT NULL AND idl IS NULL)
+            OR
+            (perfil = 'GestorLoja'
+                AND ide IS NULL AND idl IS NOT NULL)
+        ),
+
+    CONSTRAINT fk_utilizador_empresa
+        FOREIGN KEY (ide) REFERENCES EMPRESA(ide),
+
+    CONSTRAINT fk_utilizador_loja
+        FOREIGN KEY (idl) REFERENCES LOJA(idl)
 );
 
-CREATE TABLE EVENTO (
-    ide INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_EVENTO PRIMARY KEY,
-    tipo VARCHAR(50) NOT NULL,
+
+CREATE TABLE EVENTO
+(
+    ide INT IDENTITY(1,1) NOT NULL,
+    tipo NVARCHAR(50) NOT NULL,
     dataHora DATETIME2 NOT NULL,
-    localizacao VARCHAR(250) NOT NULL,
+    localizacao NVARCHAR(250) NOT NULL,
     latitude DECIMAL(9,6) NOT NULL,
     longitude DECIMAL(9,6) NOT NULL,
     temperatura DECIMAL(5,2) NULL,
-    transporteOrigem VARCHAR(250) NULL,
-    transporteDestino VARCHAR(250) NULL,
-    idEventoCorrigido INT NULL,
-    motivoCorrecao VARCHAR(500) NULL,
-    GLN VARCHAR(13) NOT NULL,
+    observacoes NVARCHAR(200) NOT NULL,
+    idEventocorrigido INT NULL,
+    motivoCorrecao NVARCHAR(500) NULL,
+    papel NVARCHAR(30) NOT NULL,
+
+    ordem INT NOT NULL,
+    idEmpresa INT NOT NULL,
     idl INT NOT NULL,
     idu INT NOT NULL,
-    CONSTRAINT CK_EVENTO_LATITUDE CHECK (latitude BETWEEN -90 AND 90),
-    CONSTRAINT CK_EVENTO_LONGITUDE CHECK (longitude BETWEEN -180 AND 180),
-    CONSTRAINT CK_EVENTO_CORRECAO CHECK (
-        (tipo = 'Correcao'
-            AND idEventoCorrigido IS NOT NULL
-            AND motivoCorrecao IS NOT NULL)
-        OR
-        (tipo <> 'Correcao'
-            AND idEventoCorrigido IS NULL
-            AND motivoCorrecao IS NULL)
-    ),
-    CONSTRAINT CK_EVENTO_NAO_CORRIGIR_SE_PROPRIO CHECK (
-        idEventoCorrigido IS NULL OR idEventoCorrigido <> ide
-    ),
-    CONSTRAINT FK_EVENTO_LOTE FOREIGN KEY (idl)
-        REFERENCES LOTE(idl),
-    CONSTRAINT FK_EVENTO_EMPRESA FOREIGN KEY (GLN)
-        REFERENCES EMPRESA(GLN),
-    CONSTRAINT FK_EVENTO_UTILIZADOR FOREIGN KEY (idu)
-        REFERENCES UTILIZADOR(idu),
-    CONSTRAINT FK_EVENTO_CORRECAO FOREIGN KEY (idEventoCorrigido)
-        REFERENCES EVENTO(ide)
+
+    CONSTRAINT pk_evento PRIMARY KEY (ide),
+
+    CONSTRAINT uq_evento_ide_lote UNIQUE (ide, idl),
+
+    CONSTRAINT ck_evento_latitude
+        CHECK (latitude BETWEEN -90 AND 90),
+
+    CONSTRAINT ck_evento_longitude
+        CHECK (longitude BETWEEN -180 AND 180),
+
+    CONSTRAINT ck_evento_nao_corrigir_se_proprio
+        CHECK (
+            idEventoCorrigido IS NULL
+            OR idEventoCorrigido <> ide
+        ),
+
+
+    CONSTRAINT fk_evento_correcao
+        FOREIGN KEY (idEventoCorrigido, idl)
+        REFERENCES EVENTO(ide, idl),
+
+    CONSTRAINT fk_evento_empresa
+        FOREIGN KEY (idEmpresa) REFERENCES EMPRESA(ide),
+
+    CONSTRAINT fk_evento_lote
+        FOREIGN KEY (idl) REFERENCES LOTE(idl),
+
+    CONSTRAINT fk_evento_utilizador
+        FOREIGN KEY (idu) REFERENCES UTILIZADOR(idu),
+
+    CHECK (
+    (tipo = 'Correcao'
+        AND idEventocorrigido IS NOT NULL
+        AND motivoCorrecao IS NOT NULL)
+    OR
+    (tipo <> 'Correcao'
+        AND idEventocorrigido IS NULL
+        AND motivoCorrecao IS NULL)
+    )
+
 );
 
-CREATE TABLE DOCUMENTO (
-    idd INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DOCUMENTO PRIMARY KEY,
-    tipo VARCHAR(50) NOT NULL,
-    referencia VARCHAR(150) NOT NULL,
+
+CREATE TABLE DOCUMENTO
+(
+    idd INT IDENTITY(1,1) NOT NULL,
+    tipo NVARCHAR(50) NOT NULL,
+    referencia NVARCHAR(150) NOT NULL,
     dataEmissao DATE NOT NULL,
-    entidadeEmissora VARCHAR(150) NOT NULL,
-    hashFicheiro CHAR(64) NULL
+    entidadeEmissora NVARCHAR(150) NOT NULL,
+    hashFicheiro CHAR(64) NULL,
+
+    CONSTRAINT pk_documento PRIMARY KEY (idd)
 );
 
-CREATE TABLE EVENTO_DOCUMENTO (
-    ide INT NOT NULL,
-    idd INT NOT NULL,
-    CONSTRAINT PK_EVENTO_DOCUMENTO PRIMARY KEY (ide, idd),
-    CONSTRAINT FK_EVENTO_DOCUMENTO_EVENTO FOREIGN KEY (ide)
-        REFERENCES EVENTO(ide),
-    CONSTRAINT FK_EVENTO_DOCUMENTO_DOCUMENTO FOREIGN KEY (idd)
-        REFERENCES DOCUMENTO(idd)
-);
 
-CREATE TABLE BOOKLEDGER (
-    idb INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_BOOKLEDGER PRIMARY KEY,
-    idl INT NOT NULL,
-    ide INT NOT NULL,
+CREATE TABLE BOOKLEDGER
+(
+    idb INT IDENTITY(1,1) NOT NULL,
     hash_anterior CHAR(64) NOT NULL,
     hash_atual CHAR(64) NOT NULL,
     nonce BIGINT NOT NULL,
-    data_hora_registo DATETIME2 NOT NULL CONSTRAINT DF_BOOKLEDGER_DATA DEFAULT SYSDATETIME(),
-    CONSTRAINT UQ_BOOKLEDGER_EVENTO UNIQUE (ide),
-    CONSTRAINT CK_BOOKLEDGER_NONCE CHECK (nonce >= 0),
-    CONSTRAINT CK_BOOKLEDGER_HASH_ANTERIOR CHECK (
-        hash_anterior NOT LIKE '%[^0-9A-Fa-f]%'
-    ),
-    CONSTRAINT CK_BOOKLEDGER_HASH_ATUAL CHECK (
-        hash_atual NOT LIKE '%[^0-9A-Fa-f]%'
-    ),
-    CONSTRAINT FK_BOOKLEDGER_LOTE FOREIGN KEY (idl)
-        REFERENCES LOTE(idl),
-    CONSTRAINT FK_BOOKLEDGER_EVENTO FOREIGN KEY (ide)
-        REFERENCES EVENTO(ide)
-);
-
-CREATE TABLE AUDITORIA (
-    ida INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AUDITORIA PRIMARY KEY,
-    data_hora DATETIME2 NOT NULL CONSTRAINT DF_AUDITORIA_DATA DEFAULT SYSDATETIME(),
-    resultado VARCHAR(20) NOT NULL,
-    descricao VARCHAR(500) NULL,
-    pontoFalha INT NULL,
-    idl INT NULL,
+    data_hora_registo DATETIME2 NOT NULL
+        CONSTRAINT df_bookledger_data DEFAULT SYSDATETIME(),
+    ide INT NOT NULL,
     idu INT NOT NULL,
-    CONSTRAINT CK_AUDITORIA_RESULTADO CHECK (
-        resultado IN ('Valida', 'Invalida')
-    ),
-    CONSTRAINT FK_AUDITORIA_LOTE FOREIGN KEY (idl)
-        REFERENCES LOTE(idl),
-    CONSTRAINT FK_AUDITORIA_UTILIZADOR FOREIGN KEY (idu)
-        REFERENCES UTILIZADOR(idu),
-    CONSTRAINT FK_AUDITORIA_PONTO_FALHA FOREIGN KEY (pontoFalha)
-        REFERENCES BOOKLEDGER(idb)
+    idl INT NOT NULL,
+
+    CONSTRAINT pk_bookledger PRIMARY KEY (idb),
+
+    CONSTRAINT uq_bookledger_evento UNIQUE (ide),
+
+    CONSTRAINT ck_bookledger_nonce
+        CHECK (nonce >= 0),
+
+    CONSTRAINT ck_bookledger_hash_anterior
+        CHECK (
+            LEN(hash_anterior) = 64
+            AND hash_anterior NOT LIKE '%[^0-9A-Fa-f]%'
+        ),
+
+    CONSTRAINT ck_bookledger_hash_atual
+        CHECK (
+            LEN(hash_atual) = 64
+            AND hash_atual NOT LIKE '%[^0-9A-Fa-f]%'
+        ),
+
+    CONSTRAINT fk_bookledger_evento_lote
+        FOREIGN KEY (ide, idl)
+        REFERENCES EVENTO(ide, idl),
+
+    CONSTRAINT fk_bookledger_utilizador
+        FOREIGN KEY (idu) REFERENCES UTILIZADOR(idu)
 );
 
-CREATE TABLE VENDA (
-    idv INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_VENDA PRIMARY KEY,
-    data_hora DATETIME2 NOT NULL CONSTRAINT DF_VENDA_DATA DEFAULT SYSDATETIME(),
+
+CREATE TABLE AUDITORIA
+(
+    ida INT IDENTITY(1,1) NOT NULL,
+    data_hora DATETIME2 NOT NULL
+        CONSTRAINT df_auditoria_data DEFAULT SYSDATETIME(),
+    resultado NVARCHAR(20) NOT NULL,
+    descricao NVARCHAR(500) NULL,
+    idu INT NOT NULL,
+    idl INT NOT NULL,
+    idb INT NOT NULL,
+
+    CONSTRAINT pk_auditoria PRIMARY KEY (ida),
+
+    FOREIGN KEY (idu) REFERENCES UTILIZADOR(idu),
+
+    CONSTRAINT ck_auditoria_resultado
+        CHECK (resultado IN ('Valida', 'Invalida')),
+
+    CONSTRAINT fk_auditoria_lote
+        FOREIGN KEY (idl) REFERENCES LOTE(idl),
+
+    CONSTRAINT fk_auditoria_bookledger
+        FOREIGN KEY (idb) REFERENCES BOOKLEDGER(idb)
+);
+
+
+CREATE TABLE VENDA
+(
+    idv INT IDENTITY(1,1) NOT NULL,
+    data_hora DATETIME2 NOT NULL
+        CONSTRAINT df_venda_data DEFAULT SYSDATETIME(),
     quantidade DECIMAL(12,3) NOT NULL,
     preco_unitario DECIMAL(10,2) NOT NULL,
     idl INT NOT NULL,
-    GLN VARCHAR(13) NOT NULL,
-    CONSTRAINT CK_VENDA_QUANTIDADE CHECK (quantidade > 0),
-    CONSTRAINT CK_VENDA_PRECO CHECK (preco_unitario >= 0),
-    CONSTRAINT FK_VENDA_LOTE FOREIGN KEY (idl)
-        REFERENCES LOTE(idl),
-    CONSTRAINT FK_VENDA_LOJA FOREIGN KEY (GLN)
-        REFERENCES LOJA(GLN)
+    idLoja INT NOT NULL,
+
+    CONSTRAINT pk_venda PRIMARY KEY (idv),
+
+    CONSTRAINT ck_venda_quantidade
+        CHECK (quantidade > 0),
+
+    CONSTRAINT ck_venda_preco
+        CHECK (preco_unitario >= 0),
+
+    CONSTRAINT fk_venda_lote
+        FOREIGN KEY (idl) REFERENCES LOTE(idl),
+
+    CONSTRAINT fk_venda_loja
+        FOREIGN KEY (idLoja) REFERENCES LOJA(idl)
 );
 
-CREATE TABLE ALERTA (
-    ida INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ALERTA PRIMARY KEY,
-    data_hora DATETIME2 NOT NULL CONSTRAINT DF_ALERTA_DATA DEFAULT SYSDATETIME(),
-    prioridade VARCHAR(20) NOT NULL,
+
+CREATE TABLE ALERTA
+(
+    ida INT IDENTITY(1,1) NOT NULL,
+    data_hora DATETIME2 NOT NULL
+        CONSTRAINT df_alerta_data DEFAULT SYSDATETIME(),
+    prioridade NVARCHAR(20) NOT NULL,
     gravidade TINYINT NOT NULL,
-    motivo VARCHAR(500) NOT NULL,
-    estado VARCHAR(20) NOT NULL CONSTRAINT DF_ALERTA_ESTADO DEFAULT 'Ativo',
+    motivo NVARCHAR(500) NOT NULL,
+    estado NVARCHAR(20) NOT NULL
+        CONSTRAINT df_alerta_estado DEFAULT 'Ativo',
     data_hora_resolucao DATETIME2 NULL,
-    iduResolucao INT NULL,
     idl INT NOT NULL,
-    CONSTRAINT CK_ALERTA_PRIORIDADE CHECK (
-        prioridade IN ('Alta', 'Media', 'Baixa')
-    ),
-    CONSTRAINT CK_ALERTA_GRAVIDADE CHECK (gravidade BETWEEN 1 AND 4),
-    CONSTRAINT CK_ALERTA_ESTADO CHECK (
-        (estado = 'Ativo'
-            AND data_hora_resolucao IS NULL
-            AND iduResolucao IS NULL)
-        OR
-        (estado = 'Resolvido'
-            AND data_hora_resolucao IS NOT NULL
-            AND iduResolucao IS NOT NULL)
-    ),
-    CONSTRAINT FK_ALERTA_LOTE FOREIGN KEY (idl)
-        REFERENCES LOTE(idl),
-    CONSTRAINT FK_ALERTA_UTILIZADOR_RESOLUCAO FOREIGN KEY (iduResolucao)
-        REFERENCES UTILIZADOR(idu)
+    iduResolucao INT NOT NULL,
+
+    CONSTRAINT pk_alerta PRIMARY KEY (ida),
+
+    CONSTRAINT ck_alerta_prioridade
+        CHECK (prioridade IN ('Alta', 'Media', 'Baixa')),
+
+    CONSTRAINT ck_alerta_gravidade
+        CHECK (gravidade BETWEEN 1 AND 4),
+
+    CONSTRAINT ck_alerta_estado
+        CHECK (
+            (estado = 'Ativo'
+                AND data_hora_resolucao IS NULL)
+            OR
+            (estado = 'Resolvido'
+                AND data_hora_resolucao IS NOT NULL)
+        ),
+
+    CONSTRAINT fk_alerta_lote
+        FOREIGN KEY (idl) REFERENCES LOTE(idl),
+
+    CONSTRAINT fk_alerta_utilizador
+        FOREIGN KEY (iduResolucao) REFERENCES UTILIZADOR(idu)
+);
+
+
+CREATE TABLE EVENTO_DOCUMENTO
+(
+    ide INT NOT NULL,
+    idd INT NOT NULL,
+
+    CONSTRAINT pk_evento_documento
+        PRIMARY KEY (ide, idd),
+
+    CONSTRAINT fk_evento_documento_evento
+        FOREIGN KEY (ide) REFERENCES EVENTO(ide),
+
+    CONSTRAINT fk_evento_documento_documento
+        FOREIGN KEY (idd) REFERENCES DOCUMENTO(idd)
 );

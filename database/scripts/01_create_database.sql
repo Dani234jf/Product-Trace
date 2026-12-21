@@ -13,13 +13,16 @@ CREATE TABLE PRODUTO
     categoria NVARCHAR(50) NOT NULL,
     descricao NVARCHAR(500) NULL,
     unidadeVenda NVARCHAR(30) NOT NULL,
-    prazoValidade DATE NOT NULL,
+    prazoValidade INT NOT NULL,
     tempMin FLOAT NOT NULL,
     tempMax FLOAT NOT NULL,
     conservacao NVARCHAR(200) NOT NULL,
 
     CONSTRAINT pk_produto PRIMARY KEY (idp),
     CONSTRAINT uq_produto_ean UNIQUE (EAN),
+
+    CONSTRAINT ck_produto_prazoValidade 
+        CHECK (prazoValidade > 0),
 
     CONSTRAINT ck_produto_temperaturas
         CHECK (tempMin <= tempMax)
@@ -200,6 +203,9 @@ CREATE TABLE EVENTO
     CONSTRAINT fk_evento_utilizador
         FOREIGN KEY (idu) REFERENCES UTILIZADOR(idu),
 
+    CONSTRAINT uq_evento_ordem_lote
+        UNIQUE (idl, ordem),
+
     CHECK (
     (tipo = 'Correcao'
         AND idEventocorrigido IS NOT NULL
@@ -257,6 +263,9 @@ CREATE TABLE BOOKLEDGER
             AND hash_atual NOT LIKE '%[^0-9A-Fa-f]%'
         ),
 
+    CONSTRAINT uq_bookledger_idb_idl
+        UNIQUE (idb, idl),
+
     CONSTRAINT fk_bookledger_evento_lote
         FOREIGN KEY (ide, idl)
         REFERENCES EVENTO(ide, idl),
@@ -287,8 +296,8 @@ CREATE TABLE AUDITORIA
     CONSTRAINT fk_auditoria_lote
         FOREIGN KEY (idl) REFERENCES LOTE(idl),
 
-    CONSTRAINT fk_auditoria_bookledger
-        FOREIGN KEY (idb) REFERENCES BOOKLEDGER(idb)
+    CONSTRAINT fk_auditoria_bookledger FOREIGN KEY (idb, idl)
+        REFERENCES BOOKLEDGER(idb, idl)
 );
 
 
@@ -330,7 +339,7 @@ CREATE TABLE ALERTA
         CONSTRAINT df_alerta_estado DEFAULT 'Ativo',
     data_hora_resolucao DATETIME2 NULL,
     idl INT NOT NULL,
-    iduResolucao INT NOT NULL,
+    iduResolucao INT NULL,
 
     CONSTRAINT pk_alerta PRIMARY KEY (ida),
 
@@ -346,9 +355,10 @@ CREATE TABLE ALERTA
                 AND data_hora_resolucao IS NULL)
             OR
             (estado = 'Resolvido'
-                AND data_hora_resolucao IS NOT NULL)
+                AND data_hora_resolucao IS NOT NULL
+                AND iduResolucao IS NOT NULL)
         ),
-
+    
     CONSTRAINT fk_alerta_lote
         FOREIGN KEY (idl) REFERENCES LOTE(idl),
 

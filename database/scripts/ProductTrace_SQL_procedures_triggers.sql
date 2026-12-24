@@ -283,6 +283,93 @@ GO
    2. PROCEDURES
    ========================= */
 
+
+CREATE PROCEDURE dbo.usp_CriarLote
+    @codigo VARCHAR(50),
+    @EAN BIGINT,
+    @dataProducao DATE,
+    @dataValidade DATE,
+    @quantInicial DECIMAL(12,3),
+    @paisOrigem NVARCHAR(50),
+    @idu INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @ide INT;
+    DECLARE @idp INT;
+    DECLARE @idl INT;
+
+    -- Identificar a empresa do utilizador autenticado.
+    SELECT @ide = ide
+    FROM UTILIZADOR
+    WHERE idu = @idu
+      AND perfil = 'OperadorFornecedor'
+      AND ide IS NOT NULL;
+
+    IF @ide IS NULL
+        THROW 50001, 'O utilizador nao tem permissao para criar lotes.', 1;
+
+    -- Verificar se o produto existe.
+    SELECT @idp = idp
+    FROM PRODUTO
+    WHERE EAN = @EAN;
+
+    IF @idp IS NULL
+        THROW 50002, 'Nao existe nenhum produto com esse EAN.', 1;
+
+    -- Validar os dados.
+    IF @dataValidade < @dataProducao
+        THROW 50003, 'A data de validade nao pode ser anterior a data de producao.', 1;
+
+    IF @quantInicial <= 0
+        THROW 50004, 'A quantidade tem de ser superior a zero.', 1;
+
+    IF EXISTS (SELECT 1 FROM LOTE WHERE codigo = @codigo)
+        THROW 50005, 'Ja existe um lote com esse codigo.', 1;
+
+    -- Criar o lote.
+    INSERT INTO LOTE
+    (
+        codigo,
+        dataValidade,
+        dataProducao,
+        quantInicial,
+        paisOrigem,
+        idp,
+        ide
+    )
+    VALUES
+    (
+        @codigo,
+        @dataValidade,
+        @dataProducao,
+        @quantInicial,
+        @paisOrigem,
+        @idp,
+        @ide
+    );
+
+    SET @idl = SCOPE_IDENTITY();
+
+    -- Devolver o lote criado.
+    SELECT
+        L.idl,
+        L.codigo,
+        P.nome,
+        P.EAN AS ean,
+        L.dataProducao,
+        L.dataValidade,
+        L.quantInicial,
+        L.paisOrigem,
+        L.estado
+    FROM LOTE L
+    INNER JOIN PRODUTO P ON P.idp = L.idp
+    WHERE L.idl = @idl;
+END;
+GO
+
 /*
    Regista um novo evento associado a um lote.
    Depois de inserir o evento, calcula o seu hash e cria automaticamente

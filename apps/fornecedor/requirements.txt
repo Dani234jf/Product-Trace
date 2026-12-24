@@ -1,0 +1,2 @@
+#pyodbc
+#argon2-cffi

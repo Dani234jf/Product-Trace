@@ -106,7 +106,16 @@ class DemoService:
         qty = positive_decimal(quantity, 3, "999999999.999")
         if not any(r["idl"] == lot_id for r in self._lots):
             raise ValueError("Lote inexistente.")
-        self._receipts.append(dict(idl=lot_id, loja=store_id, quantidade=qty))
+        self._receipts.append(dict(idl=lot_id, loja=store_id, quantidade=qty,
+                                   data_hora=datetime.now()))
+
+    def receipts(self, store_id):
+        """Apresenta as entradas mantidas em memória na demonstração."""
+        lots = {r["idl"]: r for r in self._lots}
+        return [dict(idr=i, data_hora=r.get("data_hora", "Exemplo"),
+                     codigo=lots[r["idl"]]["codigo"], nome=lots[r["idl"]]["nome"],
+                     quantidade=r["quantidade"], unidadeVenda=lots[r["idl"]]["unidadeVenda"])
+                for i, r in enumerate(self._receipts, 1) if r["loja"] == store_id][::-1]
 
     def sell(self, lot_id, store_id, user_id, quantity, price):
         qty = positive_decimal(quantity, 3, "999999999.999")

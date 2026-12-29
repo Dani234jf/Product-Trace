@@ -1,3 +1,5 @@
+"""Consultas e operações comerciais da loja no SQL Server."""
+
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
 
@@ -59,6 +61,7 @@ class LojaService:
         """)
 
     def stock(self, store_id):
+        """Calcula o stock por lote a partir das receções e vendas."""
         return self.query("""
             WITH R AS (
                 SELECT idl, SUM(quantidade) AS recebido
@@ -77,6 +80,7 @@ class LojaService:
         """, (store_id, store_id))
 
     def receive(self, lot_id, store_id, quantity):
+        """Regista uma entrada de stock na loja."""
         quantity = positive_decimal(quantity, 3, "999999999.999")
         self.write("""
             INSERT INTO RECECAO (data_hora, quantidade, idl, idLoja)
@@ -84,6 +88,7 @@ class LojaService:
         """, (quantity, lot_id, store_id))
 
     def sell(self, lot_id, store_id, user_id, quantity, price):
+        """Regista a venda pela procedure da base de dados."""
         quantity = positive_decimal(quantity, 3, "999999999.999")
         price = positive_decimal(price, 2, "99999999.99", allow_zero=True)
         self.write("""
@@ -92,6 +97,7 @@ class LojaService:
         """, (lot_id, store_id, quantity, price, user_id))
 
     def sales(self, store_id):
+        """Obtém o histórico de vendas da loja."""
         return self.query("""
             SELECT V.idv, V.data_hora, L.codigo, P.nome, V.quantidade, V.preco_unitario,
                    V.quantidade * V.preco_unitario AS total
@@ -100,7 +106,17 @@ class LojaService:
             WHERE V.idLoja = ? ORDER BY V.data_hora DESC, V.idv DESC
         """, (store_id,))
 
+    def receipts(self, store_id):
+        """Lista cada receção, incluindo a data e a quantidade."""
+        return self.query("""
+            SELECT R.idr, R.data_hora, L.codigo, P.nome, R.quantidade, P.unidadeVenda
+            FROM RECECAO R JOIN LOTE L ON L.idl = R.idl
+            JOIN PRODUTO P ON P.idp = L.idp
+            WHERE R.idLoja = ? ORDER BY R.data_hora DESC, R.idr DESC
+        """, (store_id,))
+
     def alerts(self, store_id):
+        """Consulta os alertas relevantes para os lotes recebidos."""
         return self.query("""
             SELECT A.ida, L.codigo, A.data_hora, A.prioridade, A.gravidade,
                    A.motivo, A.estado
@@ -113,6 +129,7 @@ class LojaService:
         """, (store_id,))
 
     def resolve_alert(self, alert_id, store_id, user_id):
+        """Marca um alerta ativo como resolvido."""
         self.write("""
             UPDATE A SET estado = 'Resolvido', data_hora_resolucao = SYSDATETIME(),
                          iduResolucao = ?

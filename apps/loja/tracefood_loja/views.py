@@ -1,3 +1,5 @@
+"""Ecrãs de navegação, stock, receções, vendas e alertas da loja."""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -25,14 +27,10 @@ def heading(parent, title, subtitle):
     ttk.Label(parent, text=subtitle, style="Subtitle.TLabel").pack(anchor="w", pady=(4, 18))
 
 
-def display(value):
-    return "" if value is None else str(value)
-
-
 class LojaView(ttk.Frame):
     def __init__(self, parent, service, context, on_exit):
         super().__init__(parent)
-        self.service, self.context = service, context
+        self.service = service
         self.store = context["loja_id"]
         self.user = context["utilizador_id"]
         self.notifications = tk.BooleanVar(value=bool(context["notificacao"]))
@@ -139,10 +137,11 @@ class LojaView(ttk.Frame):
     def receipt(self):
         heading(self.content, "Receções", "Regista a entrada de um lote na loja.")
         ttk.Button(self.content, text="+ Registar receção", command=lambda: self.operation(False)).pack(anchor="w")
-        tree = table(self.content, ("code", "product", "received", "unit"),
-                     ("Lote", "Produto", "Total recebido", "Unidade"))
-        for r in self.service.stock(self.store):
-            tree.insert("", "end", values=(r["codigo"], r["nome"], r["recebido"], r["unidadeVenda"]))
+        tree = table(self.content, ("id", "date", "code", "product", "received", "unit"),
+                     ("ID", "Data e hora", "Lote", "Produto", "Quantidade", "Unidade"))
+        for r in self.service.receipts(self.store):
+            tree.insert("", "end", values=tuple(r[k] for k in (
+                "idr", "data_hora", "codigo", "nome", "quantidade", "unidadeVenda")))
 
     def sales(self):
         heading(self.content, "Vendas", "Regista vendas e consulta o histórico da loja.")

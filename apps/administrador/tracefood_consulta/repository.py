@@ -1,15 +1,16 @@
+"""Consultas de rastreabilidade e estatísticas no SQL Server."""
+
 from contextlib import closing
-import os
 
 
 def connect():
     import pyodbc
 
-    return pyodbc.connect(os.environ.get(
-        "PRODUCTTRACE_CONNECTION_STRING",
+    return pyodbc.connect(
         "DRIVER={ODBC Driver 18 for SQL Server};"
-        "SERVER=localhost;DATABASE=ProductTrace;Trusted_Connection=yes;",
-    ), timeout=8)
+        "SERVER=localhost\\SQLEXPRESS;DATABASE=ProductTrace;Trusted_Connection=yes;",
+        timeout=8,
+    )
 
 
 class SqlRepository:
@@ -24,6 +25,7 @@ class SqlRepository:
                 return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
     def search(self, term):
+        """Pesquisa lotes pelo código ou pelo EAN do produto."""
         term = term.strip()
         if not term:
             return []
@@ -47,6 +49,7 @@ class SqlRepository:
         return rows[0] if rows else None
 
     def timeline(self, lot_id):
+        """Ordena os acontecimentos do lote cronologicamente."""
         return self.query("""
             SELECT E.ide, E.ordem, E.tipo, E.dataHora, E.localizacao,
                    E.temperatura, F.nome AS empresa, F.tipo AS papel,
@@ -64,6 +67,7 @@ class SqlRepository:
         """, (lot_id,))
 
     def certificates(self, lot_id):
+        """Lista as certificações das empresas associadas ao lote."""
         return self.query("""
             SELECT F.nome AS empresa, C.nome, C.organismoEmissor, C.numero, C.dataValidade
             FROM CERTIFICADO C JOIN EMPRESA F ON F.ide = C.ide
@@ -74,6 +78,7 @@ class SqlRepository:
         """, (lot_id, lot_id))
 
     def statistics(self):
+        """Calcula os indicadores globais apresentados no painel."""
         summary = self.query("""
             SELECT
               (SELECT COUNT(*) FROM LOTE) AS lotes,
@@ -103,3 +108,14 @@ class SqlRepository:
             ORDER BY ano, mes
         """)
         return summary, suppliers, temperatures
+
+    def store_sales(self):
+        """Resume vendas e receita por loja, incluindo lojas sem vendas."""
+        return self.query("""
+            SELECT L.codigoInterno AS codigo, L.cidade,
+                   COUNT(V.idv) AS vendas,
+                   COALESCE(SUM(V.quantidade * V.preco_unitario), 0) AS receita
+            FROM LOJA L LEFT JOIN VENDA V ON V.idLoja = L.idl
+            GROUP BY L.idl, L.codigoInterno, L.cidade
+            ORDER BY L.codigoInterno
+        """)

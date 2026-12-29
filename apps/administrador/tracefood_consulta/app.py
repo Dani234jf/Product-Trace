@@ -1,3 +1,5 @@
+"""Interface de pesquisa, percurso dos lotes e indicadores da rede."""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -31,7 +33,6 @@ def fill(tree, rows, keys):
 class ConsultaApp:
     def __init__(self, repository, demo=False):
         self.repo = repository
-        self.demo = demo
         self.root = tk.Tk()
         self.root.title("TraceFood | Consumidor e administração")
         self.root.geometry("1180x740")
@@ -77,7 +78,6 @@ class ConsultaApp:
 
     def start_demo(self):
         self.repo = DemoRepository()
-        self.demo = True
         self.mode.configure(text="Demonstração")
         self.navigate(self.search_page)
 
@@ -182,6 +182,11 @@ class ConsultaApp:
         tabs.add(suppliers_page, text="Produção no último mês")
         tree = grid_table(suppliers_page, ("empresa", "pais", "lotes"), ("Empresa", "País de origem", "Lotes"))
         fill(tree, suppliers, ("empresa", "pais", "lotes"))
+        stores_page = ttk.Frame(tabs, padding=8)
+        tabs.add(stores_page, text="Vendas por loja")
+        keys = ("codigo", "cidade", "vendas", "receita")
+        fill(grid_table(stores_page, keys, ("Loja", "Cidade", "Vendas", "Receita (€)")),
+             self.repo.store_sales(), keys)
         chart_page = ttk.Frame(tabs, padding=12)
         tabs.add(chart_page, text="Temperaturas")
         ttk.Label(chart_page, text="Leituras fora do intervalo do produto por mês",

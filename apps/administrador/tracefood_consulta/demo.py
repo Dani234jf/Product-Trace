@@ -5,6 +5,9 @@ from pathlib import Path
 
 
 class DemoRepository:
+    def store_sales(self):
+        """A demonstração de rastreabilidade não contém vendas por loja."""
+        return []
     def __init__(self, csv_dir=None):
         self.lots = []
         self.events = []

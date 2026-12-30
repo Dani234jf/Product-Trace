@@ -154,7 +154,7 @@ class LojaView(ttk.Frame):
 
     def operation(self, sale):
         try:
-            lots = self.service.stock(self.store) if sale else self.service.lots()
+            lots = self.service.stock(self.store) if sale else self.service.lots(self.store)
             if sale:
                 lots = [r for r in lots if r["estado"] == "Disponivel" and r["disponivel"] > 0]
             if not lots:
@@ -189,7 +189,7 @@ class LojaView(ttk.Frame):
                 if sale:
                     self.service.sell(lot, self.store, self.user, qty.get(), price.get())
                 else:
-                    self.service.receive(lot, self.store, qty.get())
+                    self.service.receive(lot, self.store, qty.get(), self.user)
             except Exception as exc:
                 messagebox.showerror("Não foi possível registar", str(exc), parent=win)
                 return

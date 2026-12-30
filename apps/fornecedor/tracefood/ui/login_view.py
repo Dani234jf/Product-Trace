@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
-from tracefood.services.auth_service import AuthService 
+from apps.common.auth_service import AuthService 
 
 class LoginView(ttk.Frame):
     def __init__(self, parent, on_login):
@@ -24,12 +24,10 @@ class LoginView(ttk.Frame):
         ttk.Label(panel, text="Nome de utilizador", background="#ffffff").grid(row=3, column=0, sticky="w")
         self.username = ttk.Entry(panel, width=38)
         self.username.grid(row=4, column=0, sticky="ew", pady=(5, 14))
-        self.username.insert(0, "operador")
-
+        
         ttk.Label(panel, text="Palavra-passe", background="#ffffff").grid(row=5, column=0, sticky="w")
         self.password = ttk.Entry(panel, show="•", width=38)
         self.password.grid(row=6, column=0, sticky="ew", pady=(5, 18))
-        self.password.insert(0, "demo123")
         self.password.bind("<Return>", lambda _e: self._submit())
 
         ttk.Button(panel, text="Entrar", style="Accent.TButton", command=self._submit).grid(row=7, column=0, sticky="ew")

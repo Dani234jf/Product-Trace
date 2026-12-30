@@ -1,25 +1,35 @@
 from argon2 import PasswordHasher
-from tracefood.repositories.database import get_connection
+from apps.common.database import get_connection
+
 
 class AuthService:
     def __init__(self):
         self.hasher = PasswordHasher()
-    
+
     def verify_password(self, password, hashed):
         try:
             return self.hasher.verify(hashed, password)
-        except:
+        except Exception:
             return False
+
     def login_user(self, username, password):
         with get_connection() as conn:
             cursor = conn.cursor()
+
             cursor.execute(
                 """
-                SELECT idu, username, password_hash, perfil, utilizador.ide, idl, nome AS company
-                FROM utilizador                
-                INNER JOIN Empresa
-                    ON Empresa.ide = utilizador.ide
-                WHERE username = ?
+                SELECT
+                    u.idu,
+                    u.username,
+                    u.password_hash,
+                    u.perfil,
+                    u.ide,
+                    u.idl,
+                    e.nome AS company
+                FROM UTILIZADOR u
+                LEFT JOIN EMPRESA e
+                    ON e.ide = u.ide
+                WHERE u.username = ?
                 """,
                 (username,)
             )

@@ -1,5 +1,5 @@
 from tkinter import ttk
-from tracefood.ui.common import page_heading, make_table
+from apps.fornecedor.tracefood.ui.common import page_heading, make_table
 
 
 class DashboardView(ttk.Frame):

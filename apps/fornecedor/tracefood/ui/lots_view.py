@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
-from tracefood.ui.common import page_heading, make_table, clear_table
+from apps.fornecedor.tracefood.ui.common import page_heading, make_table, clear_table
 
 
 class LotsView(ttk.Frame):

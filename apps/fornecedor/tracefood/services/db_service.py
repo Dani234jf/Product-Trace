@@ -2,7 +2,7 @@ import csv
 from decimal import Decimal, InvalidOperation
 from datetime import datetime
 
-from tracefood.repositories.database import get_connection
+from apps.common.database import get_connection
 
 
 class DBService:

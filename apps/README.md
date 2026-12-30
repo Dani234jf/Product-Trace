@@ -1,1 +1,0 @@
-As aplicações devem permanecer separadas por responsabilidade.\n

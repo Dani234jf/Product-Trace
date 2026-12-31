@@ -409,3 +409,139 @@ BEGIN
     WHERE i.estado='Recolhido' AND d.estado<>'Recolhido';
 END;
 GO
+
+CREATE PROCEDURE dbo.usp_RegistarVendaComData
+    @idl INT,
+    @idLoja INT,
+    @data_hora DATETIME2,
+    @quantidade DECIMAL(12,3),
+    @preco_unitario DECIMAL(10,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @recebido DECIMAL(12,3), @vendido DECIMAL(12,3);
+
+    BEGIN TRANSACTION;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.LOTE WHERE idl = @idl)
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51001, 'Lote inexistente.', 1;
+    END;
+
+    IF EXISTS (SELECT 1 FROM dbo.LOTE WHERE idl = @idl AND estado = 'Recolhido')
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51002, 'Nao e permitido vender um lote recolhido.', 1;
+    END;
+
+    SELECT @recebido = ISNULL(SUM(quantidade), 0)
+    FROM dbo.RECECAO WITH (UPDLOCK, HOLDLOCK)
+    WHERE idl = @idl AND idLoja = @idLoja AND data_hora <= @data_hora;
+
+    SELECT @vendido = ISNULL(SUM(quantidade), 0)
+    FROM dbo.VENDA WITH (UPDLOCK, HOLDLOCK)
+    WHERE idl = @idl AND idLoja = @idLoja AND data_hora <= @data_hora;
+
+    IF @quantidade <= 0 OR @preco_unitario < 0 OR @quantidade > (@recebido - @vendido)
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51003, 'Quantidade indisponivel na loja para a data da venda.', 1;
+    END;
+
+    INSERT INTO dbo.VENDA (data_hora, quantidade, preco_unitario, idl, idLoja)
+    VALUES (@data_hora, @quantidade, @preco_unitario, @idl, @idLoja);
+
+    COMMIT TRANSACTION;
+END;
+GO
+
+USE ProductTrace;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_CriarLote
+    @codigo VARCHAR(50),
+    @EAN BIGINT,
+    @dataProducao DATE,
+    @dataValidade DATE,
+    @quantInicial DECIMAL(12,3),
+    @paisOrigem NVARCHAR(50),
+    @idu INT,
+    @ideProdutor INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @ide INT;
+    DECLARE @idp INT;
+    DECLARE @idl INT;
+    DECLARE @perfil NVARCHAR(50);
+
+    SELECT
+        @ide = ide,
+        @perfil = perfil
+    FROM dbo.UTILIZADOR
+    WHERE idu = @idu;
+
+    IF @perfil IS NULL
+        THROW 50001, 'Utilizador inexistente.', 1;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM dbo.EMPRESA WHERE ide = @ideProdutor
+    )
+        THROW 50002, 'Empresa produtora inexistente.', 1;
+
+    IF @perfil = 'Administrador'
+        SET @ide = @ideProdutor;
+    ELSE IF @perfil = 'OperadorFornecedor' AND @ide = @ideProdutor
+        SET @ide = @ideProdutor;
+    ELSE
+        THROW 50003, 'Sem permissao para criar um lote para esta empresa.', 1;
+
+    SELECT @idp = idp
+    FROM dbo.PRODUTO
+    WHERE EAN = @EAN;
+
+    IF @idp IS NULL
+        THROW 50004, 'Produto inexistente.', 1;
+
+    IF @dataValidade < @dataProducao
+        THROW 50005, 'A validade nao pode ser anterior a producao.', 1;
+
+    IF @quantInicial <= 0
+        THROW 50006, 'A quantidade tem de ser superior a zero.', 1;
+
+    IF EXISTS (SELECT 1 FROM dbo.LOTE WHERE codigo = @codigo)
+        THROW 50007, 'Ja existe um lote com esse codigo.', 1;
+
+    INSERT INTO dbo.LOTE
+    (
+        codigo, dataValidade, dataProducao,
+        quantInicial, paisOrigem, idp, ide
+    )
+    VALUES
+    (
+        @codigo, @dataValidade, @dataProducao,
+        @quantInicial, @paisOrigem, @idp, @ide
+    );
+
+    SET @idl = SCOPE_IDENTITY();
+
+    SELECT
+        L.idl,
+        L.codigo,
+        P.nome,
+        P.EAN AS ean,
+        L.dataProducao,
+        L.dataValidade,
+        L.quantInicial,
+        L.paisOrigem,
+        L.estado
+    FROM dbo.LOTE L
+    INNER JOIN dbo.PRODUTO P ON P.idp = L.idp
+    WHERE L.idl = @idl;
+END;
+GO

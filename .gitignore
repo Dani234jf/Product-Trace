@@ -35,11 +35,6 @@ Thumbs.db
 *.log
 *.tmp
 
-# Dados: só versionar ficheiros explicitamente autorizados
-data/*
-!data/README.md
-!data/.gitkeep
-
 # Testes
 .coverage
 htmlcov/

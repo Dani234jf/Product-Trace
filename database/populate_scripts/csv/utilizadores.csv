@@ -1,0 +1,7 @@
+username;password_hash;perfil;notificacao;gln_empresa;codigo_loja
+admin_5603045499874;$argon2id$v=19$m=65536,t=3,p=4$rn1+GgdYrZGneraReNTsNA$8/U/e/QjMkswicEcug3nMln/qF077A2OWcHayTl64ks;Administrador;1;5603045499874;
+operador_5603045499874;$argon2id$v=19$m=65536,t=3,p=4$yTn83Emy33ZvsXERyJkaZA$RcexVLgyLxyDZ0jbrERUNCHT97ycL2O5tLxYpfdI3Pw;OperadorFornecedor;1;5603045499874;
+admin_5609524929894;$argon2id$v=19$m=65536,t=3,p=4$+Tx8J+TkB3mDb2mqv+2W/A$zg5LZBoI+yES8si9eFVlxyrvCaPq9f/jdqn/b/oNoh4;Administrador;1;5609524929894;
+operador_5609524929894;$argon2id$v=19$m=65536,t=3,p=4$2PN6yxQceJfy6jIBHLm5Jw$0DVX/nJXIwGh0mZXPc5i+PJEa5cjMK/YiIi9B+JO09w;OperadorFornecedor;1;5603045499874;
+gestor_LIS01;$argon2id$v=19$m=65536,t=3,p=4$uaz8kGokRNam6h/u1S5g+Q$B76Xfy2wZ1ym4YtYeAVv7xsjLm1thTXY1JB1m2Y3R54;GestorLoja;1;;LIS01
+gestor_COV01;$argon2id$v=19$m=65536,t=3,p=4$Ybfb5JfOF59/RiwxIRPb8w$cxCbc+/R/jByp++gNdd5ZOUfPOaHjiEBLPuocAfu16Y;GestorLoja;1;;COV01

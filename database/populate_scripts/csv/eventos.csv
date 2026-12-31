@@ -1,0 +1,5 @@
+codigo_lote;ordem;tipo_evento;data_hora;gln_entidade;localizacao;latitude;longitude;temperatura;documento_tipo;documento_ref;ordem_corrigida;observacoes
+MIR-FUN-2026-007;1;Producao;2026-07-14T06:30:00;5603045499874;Pomar, Alcongosta (Fundão);40.1180;-7.4870;;;;;Colheita manual
+MIR-FUN-2026-007;2;Transporte;2026-07-15T10:00:00;5603045499874;Transporte, Fundão-Covilhã;40.2500;-7.5000;7.50;Guia de transporte;GT-MIR-2026-007;;Temperatura acima do limite maximo de 4 °C (teste de alerta)
+MIR-FUN-2026-007;3;Armazenamento;2026-07-15T12:00:00;5603045499874;Camara frigorifica, Covilhã;40.2800;-7.5100;-1.50;;;;Temperatura abaixo do limite minimo de 0 °C (teste de alerta)
+MIR-FUN-2026-007;4;Expedicao;2026-07-16T07:30:00;5603045499874;Centro logistico, Covilhã;40.2800;-7.5100;3.00;;;;Lote expedido para a loja COV01

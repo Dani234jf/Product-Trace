@@ -459,6 +459,26 @@ class DBService:
 
                     event_type = row["tipo_evento"]
 
+                    allowed_event_types = {
+                        "Armazenamento",
+                        "Captura",
+                        "Correcao",
+                        "Embalamento",
+                        "Expedicao",
+                        "Producao",
+                        "Recepcao",
+                        "Recolha",
+                        "Transformacao",
+                        "Transporte",
+                        "Venda"
+                    }
+
+                    if event_type not in allowed_event_types:
+                        raise ValueError(
+                            f"Tipo de evento inválido: '{event_type}'. "
+                            f"Valores permitidos: {', '.join(sorted(allowed_event_types))}."
+                        )
+
                     # Resolver lote pertencente à empresa autenticada.
                     lot = self.fetchOne("""
                         SELECT idl

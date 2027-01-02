@@ -1,7 +1,7 @@
 
 import csv
 from tkinter import filedialog, messagebox, ttk
-from tracefood.ui.common import page_heading, make_table, clear_table
+from apps.fornecedor.tracefood.ui.common import page_heading, make_table, clear_table
 
 
 class ImportView(ttk.Frame):

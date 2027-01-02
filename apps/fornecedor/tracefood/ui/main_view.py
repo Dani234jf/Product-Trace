@@ -1,12 +1,12 @@
 import tkinter as tk
 from tkinter import ttk
 
-from tracefood.ui.dashboard_view import DashboardView
-from tracefood.ui.lots_view import LotsView
-from tracefood.ui.events_view import EventsView
-from tracefood.ui.import_view import ImportView
-from tracefood.ui.alerts_view import AlertsView
-from tracefood.ui.documents_view import DocumentsView
+from apps.fornecedor.tracefood.ui.dashboard_view import DashboardView
+from apps.fornecedor.tracefood.ui.lots_view import LotsView
+from apps.fornecedor.tracefood.ui.events_view import EventsView
+from apps.fornecedor.tracefood.ui.import_view import ImportView
+from apps.fornecedor.tracefood.ui.alerts_view import AlertsView
+from apps.fornecedor.tracefood.ui.documents_view import DocumentsView
 
 
 class MainView(ttk.Frame):

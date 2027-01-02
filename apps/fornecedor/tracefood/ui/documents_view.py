@@ -5,7 +5,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from tracefood.ui.common import page_heading, make_table
+from apps.fornecedor.tracefood.ui.common import page_heading, make_table
 
 
 class DocumentsView(ttk.Frame):

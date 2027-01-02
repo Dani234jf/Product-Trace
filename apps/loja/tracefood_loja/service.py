@@ -1,9 +1,7 @@
-"""Consultas e operações comerciais da loja no SQL Server."""
-
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
 
-from .database import connect
+from apps.common.database import get_connection
 
 
 def positive_decimal(value, places, maximum, allow_zero=False):
@@ -14,15 +12,12 @@ def positive_decimal(value, places, maximum, allow_zero=False):
         if number > Decimal(maximum) or number != number.quantize(Decimal(1).scaleb(-places)):
             raise ValueError
     except (InvalidOperation, ValueError):
-        raise ValueError(f"Valor inválido. Usa até {places} casas decimais e um valor "
-                         f"{'não negativo' if allow_zero else 'positivo'}.") from None
+        raise ValueError(f"Valor inválido. Usa até {places} casas decimais.") from None
     return number
 
 
 class LojaService:
-    """Operações da loja. O contexto identifica a loja e o gestor da sessão."""
-
-    def __init__(self, connection_factory=connect):
+    def __init__(self, connection_factory=get_connection):
         self.connection_factory = connection_factory
 
     def query(self, sql, params=()):
@@ -38,30 +33,42 @@ class LojaService:
                 with closing(conn.cursor()) as cursor:
                     cursor.execute(sql, params)
                     if require_row and cursor.rowcount == 0:
-                        raise ValueError("O registo já não está disponível para esta operação.")
+                        raise ValueError("Registo indisponível ou sem permissões.")
                 conn.commit()
             except Exception:
                 conn.rollback()
                 raise
 
-    def contexts(self):
+    def contexts(self, user_id):
         return self.query("""
             SELECT L.idl AS loja_id, L.codigoInterno AS codigo, L.cidade,
                    U.idu AS utilizador_id, U.username, U.notificacao
-            FROM LOJA L JOIN UTILIZADOR U ON U.idl = L.idl
-            WHERE U.perfil = 'GestorLoja'
-            ORDER BY L.codigoInterno, U.username
-        """)
+            FROM UTILIZADOR U
+            INNER JOIN LOJA L ON L.idl = U.idl
+            WHERE U.idu = ? AND U.perfil = 'GestorLoja'
+        """, (user_id,))
 
-    def lots(self):
+    def _validate_manager(self, user_id, store_id):
+        result = self.query("""
+            SELECT 1 AS autorizado
+            FROM UTILIZADOR
+            WHERE idu = ? AND idl = ? AND perfil = 'GestorLoja'
+        """, (user_id, store_id))
+
+        if not result:
+            raise PermissionError("Não tens permissões para esta loja.")
+
+    def lots(self, store_id):
         return self.query("""
-            SELECT L.idl, L.codigo, P.nome, L.dataValidade, L.estado
-            FROM LOTE L JOIN PRODUTO P ON P.idp = L.idp
+            SELECT DISTINCT L.idl, L.codigo, P.nome, L.dataValidade, L.estado
+            FROM LOTE L
+            JOIN PRODUTO P ON P.idp = L.idp
+            JOIN RECECAO R ON R.idl = L.idl
+            WHERE R.idLoja = ?
             ORDER BY L.codigo
-        """)
+        """, (store_id,))
 
     def stock(self, store_id):
-        """Calcula o stock por lote a partir das receções e vendas."""
         return self.query("""
             WITH R AS (
                 SELECT idl, SUM(quantidade) AS recebido
@@ -70,88 +77,129 @@ class LojaService:
                 SELECT idl, SUM(quantidade) AS vendido
                 FROM VENDA WHERE idLoja = ? GROUP BY idl
             )
-            SELECT L.idl, L.codigo, P.nome, P.unidadeVenda, L.dataValidade, L.estado,
-                   R.recebido, COALESCE(V.vendido, 0) AS vendido,
+            SELECT L.idl, L.codigo, P.nome, P.unidadeVenda,
+                   L.dataValidade, L.estado, R.recebido,
+                   COALESCE(V.vendido, 0) AS vendido,
                    R.recebido - COALESCE(V.vendido, 0) AS disponivel
-            FROM R JOIN LOTE L ON L.idl = R.idl
+            FROM R
+            JOIN LOTE L ON L.idl = R.idl
             JOIN PRODUTO P ON P.idp = L.idp
             LEFT JOIN V ON V.idl = R.idl
             ORDER BY L.dataValidade, L.codigo
         """, (store_id, store_id))
 
-    def receive(self, lot_id, store_id, quantity):
-        """Regista uma entrada de stock na loja."""
+    def receive(self, lot_id, store_id, quantity, user_id):
         quantity = positive_decimal(quantity, 3, "999999999.999")
+        self._validate_manager(user_id, store_id)
+
+        lot = self.query("""
+            SELECT 1 AS valido
+            FROM LOTE
+            WHERE idl = ?
+        """, (lot_id,))
+
+        if not lot:
+            raise ValueError("Lote inexistente.")
+
         self.write("""
             INSERT INTO RECECAO (data_hora, quantidade, idl, idLoja)
             VALUES (SYSDATETIME(), ?, ?, ?)
         """, (quantity, lot_id, store_id))
 
     def sell(self, lot_id, store_id, user_id, quantity, price):
-        """Regista a venda pela procedure da base de dados."""
         quantity = positive_decimal(quantity, 3, "999999999.999")
         price = positive_decimal(price, 2, "99999999.99", allow_zero=True)
+        self._validate_manager(user_id, store_id)
+
         self.write("""
-            EXEC dbo.usp_RegistarVenda @idl = ?, @idLoja = ?,
+            EXEC dbo.usp_RegistarVenda
+                @idl = ?, @idLoja = ?,
                 @quantidade = ?, @preco_unitario = ?, @idu = ?
         """, (lot_id, store_id, quantity, price, user_id))
 
     def sales(self, store_id):
-        """Obtém o histórico de vendas da loja."""
         return self.query("""
-            SELECT V.idv, V.data_hora, L.codigo, P.nome, V.quantidade, V.preco_unitario,
+            SELECT V.idv, V.data_hora, L.codigo, P.nome,
+                   V.quantidade, V.preco_unitario,
                    V.quantidade * V.preco_unitario AS total
-            FROM VENDA V JOIN LOTE L ON L.idl = V.idl
+            FROM VENDA V
+            JOIN LOTE L ON L.idl = V.idl
             JOIN PRODUTO P ON P.idp = L.idp
-            WHERE V.idLoja = ? ORDER BY V.data_hora DESC, V.idv DESC
+            WHERE V.idLoja = ?
+            ORDER BY V.data_hora DESC, V.idv DESC
         """, (store_id,))
 
     def receipts(self, store_id):
-        """Lista cada receção, incluindo a data e a quantidade."""
         return self.query("""
-            SELECT R.idr, R.data_hora, L.codigo, P.nome, R.quantidade, P.unidadeVenda
-            FROM RECECAO R JOIN LOTE L ON L.idl = R.idl
+            SELECT R.idr, R.data_hora, L.codigo, P.nome,
+                   R.quantidade, P.unidadeVenda
+            FROM RECECAO R
+            JOIN LOTE L ON L.idl = R.idl
             JOIN PRODUTO P ON P.idp = L.idp
-            WHERE R.idLoja = ? ORDER BY R.data_hora DESC, R.idr DESC
+            WHERE R.idLoja = ?
+            ORDER BY R.data_hora DESC, R.idr DESC
         """, (store_id,))
 
     def alerts(self, store_id):
-        """Consulta os alertas relevantes para os lotes recebidos."""
         return self.query("""
-            SELECT A.ida, L.codigo, A.data_hora, A.prioridade, A.gravidade,
-                   A.motivo, A.estado
-            FROM ALERTA A JOIN LOTE L ON L.idl = A.idl
-            WHERE EXISTS (SELECT 1 FROM RECECAO R
-                          WHERE R.idl = A.idl AND R.idLoja = ?)
-              AND (A.prioridade = 'Alta' OR A.motivo LIKE '%validade%'
+            SELECT DISTINCT A.ida, L.codigo, A.data_hora,
+                   A.prioridade, A.gravidade, A.motivo, A.estado
+            FROM ALERTA A
+            JOIN LOTE L ON L.idl = A.idl
+            JOIN RECECAO R ON R.idl = L.idl
+            WHERE R.idLoja = ?
+              AND (A.prioridade = 'Alta'
+                   OR A.motivo LIKE '%validade%'
                    OR A.motivo LIKE '%recolh%')
             ORDER BY A.data_hora DESC
         """, (store_id,))
 
     def resolve_alert(self, alert_id, store_id, user_id):
-        """Marca um alerta ativo como resolvido."""
+        self._validate_manager(user_id, store_id)
+
         self.write("""
-            UPDATE A SET estado = 'Resolvido', data_hora_resolucao = SYSDATETIME(),
-                         iduResolucao = ?
+            UPDATE A
+            SET estado = 'Resolvido',
+                data_hora_resolucao = SYSDATETIME(),
+                iduResolucao = ?
             FROM ALERTA A
-            WHERE A.ida = ? AND A.estado = 'Ativo'
-              AND EXISTS (SELECT 1 FROM RECECAO R
-                          WHERE R.idl = A.idl AND R.idLoja = ?)
+            WHERE A.ida = ?
+              AND A.estado = 'Ativo'
+              AND EXISTS (
+                  SELECT 1
+                  FROM RECECAO R
+                  WHERE R.idl = A.idl AND R.idLoja = ?
+              )
         """, (user_id, alert_id, store_id), require_row=True)
 
     def set_notifications(self, user_id, enabled):
-        self.write("UPDATE UTILIZADOR SET notificacao = ? WHERE idu = ?",
-                   (bool(enabled), user_id), require_row=True)
+        self.write("""
+            UPDATE UTILIZADOR
+            SET notificacao = ?
+            WHERE idu = ? AND perfil = 'GestorLoja'
+        """, (bool(enabled), user_id), require_row=True)
 
     def statistics(self, store_id):
         return self.query("""
             SELECT
-              (SELECT COUNT(DISTINCT idl) FROM RECECAO WHERE idLoja = ?) AS lotes,
-              (SELECT COUNT(*) FROM VENDA WHERE idLoja = ?) AS vendas,
+              (SELECT COUNT(DISTINCT idl)
+               FROM RECECAO WHERE idLoja = ?) AS lotes,
+              (SELECT COUNT(*)
+               FROM VENDA WHERE idLoja = ?) AS vendas,
               (SELECT COALESCE(SUM(quantidade * preco_unitario), 0)
                FROM VENDA WHERE idLoja = ?) AS receita,
-              (SELECT COUNT(*) FROM ALERTA A WHERE A.estado = 'Ativo'
-               AND A.gravidade >= 3 AND EXISTS
-               (SELECT 1 FROM RECECAO R WHERE R.idl = A.idl AND R.idLoja = ?)) AS alertas_graves,
-              (SELECT COUNT(*) FROM ALERTA WHERE estado = 'Ativo' AND gravidade >= 3) AS global_graves
-        """, (store_id, store_id, store_id, store_id))[0]
+              (SELECT COUNT(DISTINCT A.ida)
+               FROM ALERTA A
+               WHERE A.estado = 'Ativo' AND A.gravidade >= 3
+                 AND EXISTS (
+                     SELECT 1 FROM RECECAO R
+                     WHERE R.idl = A.idl AND R.idLoja = ?
+                 )) AS alertas_graves,
+              (SELECT COUNT(DISTINCT A.ida)
+               FROM ALERTA A
+               WHERE A.estado = 'Ativo' AND A.gravidade >= 3
+                 AND EXISTS (
+                     SELECT 1 FROM RECECAO R
+                     WHERE R.idl = A.idl AND R.idLoja = ?
+                 )) AS global_graves
+        """, (store_id, store_id, store_id, store_id, store_id))[0]

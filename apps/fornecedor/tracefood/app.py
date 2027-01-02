@@ -1,9 +1,9 @@
 import tkinter as tk
 from tkinter import ttk
 
-from tracefood.services.db_service import DBService
-from tracefood.ui.login_view import LoginView
-from tracefood.ui.main_view import MainView
+from apps.fornecedor.tracefood.services.db_service import DBService
+from apps.fornecedor.tracefood.ui.login_view import LoginView
+from apps.fornecedor.tracefood.ui.main_view import MainView
 
 
 class TraceFoodApp:

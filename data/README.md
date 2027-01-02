@@ -1,1 +1,0 @@
-# Dados\n\nAdicionar apenas dados de teste autorizados para partilha. Não colocar dados pessoais ou ficheiros com restrições de distribuição.\n

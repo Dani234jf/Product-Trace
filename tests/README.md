@@ -1,1 +1,0 @@
-# Testes\n\nTestes das aplicações e da lógica de negócio.\n
